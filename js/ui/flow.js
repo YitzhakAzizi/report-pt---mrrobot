@@ -27,9 +27,13 @@ function startBudgetFlow() {
 /* שלב ההוצאות המיוחדות מוסתר בגרסה הזו (הקוד והנתונים נשמרים). true מחזיר אותו */
 var SHOW_SPECIAL_EXPENSES_STEP = false;
 
-/* שלב "תכנית חלוקה" (בחירת חודש מפנק/מאוזן/מחושב) מוסתר: עוברים ישר לחלוקה עצמאית.
-   במסלול החובות השלב נשאר, כי בו בוחרים את סכום ההחזר. true מחזיר אותו */
+/* שלב "תכנית חלוקה" (בחירת מסלול אחוזים) מוסתר כרגע: עוברים ישר לחלוקה עצמאית.
+   הקוד נשמר; true מחזיר את השלב. במסלול החובות השלב תמיד מוצג (שם בוחרים את ההחזר) */
 var SHOW_ALLOCATION_PLAN_STEP = false;
+
+function isAllocationPlanHidden() {
+  return !SHOW_ALLOCATION_PLAN_STEP && !AppState.profile.debtStatus;
+}
 
 /* שלב שמדלגים עליו: חובות מחוץ למסלול החובות, תרומות בתוך מסלול החובות,
    והוצאות מיוחדות כשהן מוסתרות. אם כבר הוזנו הוצאות מיוחדות החודש, השלב מוצג
@@ -39,7 +43,7 @@ function isBudgetFlowStepSkipped(stepIndex) {
   if (id === "budget-flow-debts") return !AppState.profile.debtStatus;
   /* תרומות אחרי ההוצאות: בלי יתרה לתרומה (או במסלול החובות) השלב לא מוצג */
   if (id === "budget-flow-donations") return AppState.profile.debtStatus || !hasBalanceForDonation();
-  if (id === "budget-flow-calculate") return !SHOW_ALLOCATION_PLAN_STEP && !AppState.profile.debtStatus;
+  if (id === "budget-flow-calculate") return isAllocationPlanHidden();
   if (id === "budget-flow-special-expenses") {
     return !SHOW_SPECIAL_EXPENSES_STEP && !(AppState.result && AppState.result.oneTimeExpenses > 0);
   }
@@ -75,14 +79,17 @@ function goToBudgetFlowStep(stepIndex, shouldScroll) {
     overdraftInput.focus();
     return;
   }
-  /* בלי שלב התכנית, החלוקה היא תמיד עצמאית (גם בחודש שנבחרה בו תכנית בעבר) */
-  if (!SHOW_ALLOCATION_PLAN_STEP && BUDGET_FLOW_STEP_IDS[stepIndex] === "budget-flow-result" &&
-      AppState.customAllocation && !AppState.customAllocation.active) {
-    AppState.customAllocation.active = true;
-    refreshWithoutSaving();
-  }
   budgetFlowCurrentStep = stepIndex;
   budgetFlowFurthestStep = Math.max(budgetFlowFurthestStep, stepIndex);
+
+  /* כשתכנית החלוקה מוסתרת, שלב התקציב נפתח תמיד בחלוקה עצמאית */
+  if (BUDGET_FLOW_STEP_IDS[stepIndex] === "budget-flow-result" && isAllocationPlanHidden() &&
+      AppState.customAllocation && !AppState.customAllocation.active) {
+    AppState.customAllocation.active = true;
+    saveData();
+    renderActions(AppState.result);
+    renderResultBalance();
+  }
 
   BUDGET_FLOW_STEP_IDS.forEach(function(stepId, index) {
     var step = el(stepId);
