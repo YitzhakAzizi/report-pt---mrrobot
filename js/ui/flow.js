@@ -27,6 +27,10 @@ function startBudgetFlow() {
 /* שלב ההוצאות המיוחדות מוסתר בגרסה הזו (הקוד והנתונים נשמרים). true מחזיר אותו */
 var SHOW_SPECIAL_EXPENSES_STEP = false;
 
+/* שלב "תכנית חלוקה" (בחירת חודש מפנק/מאוזן/מחושב) מוסתר: עוברים ישר לחלוקה עצמאית.
+   במסלול החובות השלב נשאר, כי בו בוחרים את סכום ההחזר. true מחזיר אותו */
+var SHOW_ALLOCATION_PLAN_STEP = false;
+
 /* שלב שמדלגים עליו: חובות מחוץ למסלול החובות, תרומות בתוך מסלול החובות,
    והוצאות מיוחדות כשהן מוסתרות. אם כבר הוזנו הוצאות מיוחדות החודש, השלב מוצג
    כדי שסכום שנספר בתקציב לא יהיה נסתר */
@@ -35,6 +39,7 @@ function isBudgetFlowStepSkipped(stepIndex) {
   if (id === "budget-flow-debts") return !AppState.profile.debtStatus;
   /* תרומות אחרי ההוצאות: בלי יתרה לתרומה (או במסלול החובות) השלב לא מוצג */
   if (id === "budget-flow-donations") return AppState.profile.debtStatus || !hasBalanceForDonation();
+  if (id === "budget-flow-calculate") return !SHOW_ALLOCATION_PLAN_STEP && !AppState.profile.debtStatus;
   if (id === "budget-flow-special-expenses") {
     return !SHOW_SPECIAL_EXPENSES_STEP && !(AppState.result && AppState.result.oneTimeExpenses > 0);
   }
@@ -69,6 +74,12 @@ function goToBudgetFlowStep(stepIndex, shouldScroll) {
     el("debt-overdraft-error").textContent = "יש להזין סכום מינוס תקין שאינו שלילי";
     overdraftInput.focus();
     return;
+  }
+  /* בלי שלב התכנית, החלוקה היא תמיד עצמאית (גם בחודש שנבחרה בו תכנית בעבר) */
+  if (!SHOW_ALLOCATION_PLAN_STEP && BUDGET_FLOW_STEP_IDS[stepIndex] === "budget-flow-result" &&
+      AppState.customAllocation && !AppState.customAllocation.active) {
+    AppState.customAllocation.active = true;
+    refreshWithoutSaving();
   }
   budgetFlowCurrentStep = stepIndex;
   budgetFlowFurthestStep = Math.max(budgetFlowFurthestStep, stepIndex);
